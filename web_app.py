@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""账单筛选求和 Web UI。"""
+"""Excel 表格多条件筛选求和 Web UI。"""
 
 from __future__ import annotations
 
@@ -26,9 +26,9 @@ from sum_bill import (
 
 BASE_DIR = Path(__file__).resolve().parent
 # 使用系统临时目录（Windows 存储感知 / 磁盘清理会识别并清理）
-TEMP_ROOT = Path(tempfile.gettempdir()) / "bill_sum_web"
-# 工作目录空闲超过该秒数后会被自动删除（可通过环境变量 BILL_SUM_TEMP_TTL 调整，单位：秒）
-TEMP_TTL_SECONDS = int(os.environ.get("BILL_SUM_TEMP_TTL", 2 * 3600))
+TEMP_ROOT = Path(tempfile.gettempdir()) / "excel_sum_web"
+# 工作目录空闲超过该秒数后会被自动删除（可通过环境变量 EXCEL_SUM_TEMP_TTL 调整，单位：秒）
+TEMP_TTL_SECONDS = int(os.environ.get("EXCEL_SUM_TEMP_TTL", 2 * 3600))
 _CLEANUP_INTERVAL = 300
 _last_cleanup_at = 0.0
 
@@ -68,7 +68,7 @@ def cleanup_stale_workdirs() -> int:
     now = time.time()
     removed = 0
     for entry in TEMP_ROOT.iterdir():
-        if not entry.is_dir() or not entry.name.startswith("bill_sum_"):
+        if not entry.is_dir() or not entry.name.startswith("excel_sum_"):
             continue
         try:
             idle_seconds = now - entry.stat().st_mtime
@@ -127,7 +127,7 @@ def get_or_create_work_dir() -> Path:
 
     ensure_temp_root()
     cleanup_stale_workdirs()
-    work_dir = Path(tempfile.mkdtemp(prefix="bill_sum_", dir=TEMP_ROOT))
+    work_dir = Path(tempfile.mkdtemp(prefix="excel_sum_", dir=TEMP_ROOT))
     session["work_dir"] = str(work_dir.resolve())
     session.modified = True
     return work_dir
@@ -310,9 +310,9 @@ def main() -> None:
     port = 8765
     url = f"http://127.0.0.1:{port}"
     ttl_hours = TEMP_TTL_SECONDS / 3600
-    print(f"账单统计 Web UI: {url}")
+    print(f"表格筛选求和 Web UI: {url}")
     print(f"临时文件目录: {TEMP_ROOT}")
-    print(f"空闲 {ttl_hours:g} 小时后自动清理（环境变量 BILL_SUM_TEMP_TTL=秒数 可调整）")
+    print(f"空闲 {ttl_hours:g} 小时后自动清理（环境变量 EXCEL_SUM_TEMP_TTL=秒数 可调整）")
     print("按 Ctrl+C 停止服务")
     webbrowser.open(url)
     app.run(host="127.0.0.1", port=port, debug=False)

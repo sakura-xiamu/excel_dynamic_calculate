@@ -1,11 +1,11 @@
-# 腾讯云账单筛选求和工具
+# Excel 表格多条件筛选求和工具
 
-按 CSV / Excel 账单表头多条件筛选，对指定数值列求和。支持命令行与 Web 界面。
+对 CSV / Excel 表格按表头多条件筛选行，对指定数值列求和。支持命令行与 Web 界面。
 
 **支持格式**：`.csv`、`.xlsx`、`.xls`
 
-- 金额输出保留 **5 位小数**
-- Web 版支持自选 CSV 文件上传，临时文件存放在系统 `%TEMP%` 目录，空闲后自动清理
+- 数值输出保留 **5 位小数**
+- Web 版支持自选 CSV / Excel 文件上传，临时文件存放在系统 `%TEMP%` 目录，空闲后自动清理
 
 ## 环境要求
 
@@ -18,9 +18,9 @@
 
 ```powershell
 # 进入项目目录（请改成你的实际路径）
-cd "C:\Users\yang\Downloads\L3-明细账单-100009930228-202507-202512-按计费周期-4ea3de6e37c84c"
+cd "D:\github\excel_dynamic_calculate"
 
-# 根据 environment.yml 创建环境（环境名：bill-sum）
+# 根据 environment.yml 创建环境（环境名：excel-sum）
 conda env create -f environment.yml
 ```
 
@@ -34,7 +34,7 @@ conda env update -f environment.yml --prune
 
 ```powershell
 # 激活
-conda activate bill-sum
+conda activate excel-sum
 
 # 退出
 conda deactivate
@@ -42,12 +42,12 @@ conda deactivate
 
 ## 使用方式
 
-以下命令均需在 **已激活 `bill-sum` 环境** 且位于 **项目目录** 下执行。
+以下命令均需在 **已激活 `excel-sum` 环境** 且位于 **项目目录** 下执行。
 
 ### 方式一：Web 界面（推荐）
 
 ```powershell
-conda activate bill-sum
+conda activate excel-sum
 python web_app.py
 ```
 
@@ -55,7 +55,7 @@ python web_app.py
 
 | 功能 | 说明 |
 |------|------|
-| 选择文件 | 从本机选择/追加 CSV 或 Excel（xlsx/xls）账单 |
+| 选择文件 | 从本机选择/追加 CSV 或 Excel（xlsx/xls）表格 |
 | 筛选条件 | 表头列、值均为输入；左侧复选框控制是否启用 |
 | 清空条件 | 一键清空所有筛选行 |
 | 统计结果 | 点击金额/说明/表格行可复制；支持复制完整报告 |
@@ -63,40 +63,40 @@ python web_app.py
 上传文件保存在系统临时目录，例如：
 
 ```
-%TEMP%\bill_sum_web\bill_sum_xxxxx\
+%TEMP%\excel_sum_web\excel_sum_xxxxx\
 ```
 
 默认 **空闲 2 小时** 后自动删除；可在启动前设置（单位：秒）：
 
 ```powershell
-$env:BILL_SUM_TEMP_TTL = "3600"
+$env:EXCEL_SUM_TEMP_TTL = "3600"
 python web_app.py
 ```
 
 ### 方式二：命令行
 
 ```powershell
-conda activate bill-sum
+conda activate excel-sum
 
 # 查看表头（支持 csv / xlsx / xls）
-python sum_bill.py -i "你的账单.xlsx" --list-headers
+python sum_bill.py -i "你的表格.xlsx" --list-headers
 
-# 单列筛选：产品名称 = 人脸识别，对「现金支付(元)」求和
-python sum_bill.py -i "你的账单.csv" -f 产品名称 -v 人脸识别 -s "现金支付(元)"
+# 单列筛选：部门 = 销售部，对「金额」列求和
+python sum_bill.py -i "你的表格.csv" -f 部门 -v 销售部 -s 金额
 
 # 多列同时筛选（且关系）
-python sum_bill.py -i "*.csv" ^
-  -F 产品名称=实时音视频 ^
-  -F 子产品名称=录制 ^
-  -F 组件名称=录制-标清 ^
-  -s "现金支付(元)" --breakdown
+python sum_bill.py -i "*.xlsx" ^
+  -F 地区=华东 ^
+  -F 类别=办公用品 ^
+  -F 状态=已完成 ^
+  -s 金额 --breakdown
 ```
 
 #### 命令行参数说明
 
 | 参数 | 说明 |
 |------|------|
-| `-i` | CSV 文件路径或 glob，可多个 |
+| `-i` | CSV / Excel 文件路径或 glob，可多个 |
 | `-F 列名=值` | 筛选条件，可多次；多列之间为「且」 |
 | `-f` / `-v` | 单列筛选（`-v` 可多个值，为「或」） |
 | `-s` | 要求和的数值列表头 |
@@ -119,16 +119,16 @@ python sum_bill.py -i "*.csv" ^
 
 ```powershell
 conda deactivate
-conda env remove -n bill-sum
+conda env remove -n excel-sum
 ```
 
 ## 常见问题
 
 **Q: `conda env create` 很慢？**  
-可改用国内镜像源，或先 `conda create -n bill-sum python=3.11` 再 `pip install -r requirements.txt`。
+可改用国内镜像源，或先 `conda create -n excel-sum python=3.11` 再 `pip install -r requirements.txt`。
 
 **Q: 端口 8765 被占用？**  
 修改 `web_app.py` 末尾 `main()` 中的 `port` 值。
 
 **Q: 表头列名输入不完整？**  
-程序支持模糊匹配，例如输入 `现金支付` 可匹配 `现金支付(元)`。
+程序支持模糊匹配，例如输入 `金额` 可匹配 `金额(元)`。

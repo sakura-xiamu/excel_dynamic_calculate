@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-账单 CSV / Excel 筛选求和工具。
+CSV / Excel 表格多条件筛选求和工具。
 
 按指定表头列的值筛选行（支持多列且、单列多值或），对另一列数值求和。
 """
@@ -26,7 +26,7 @@ def fmt_amount(value: Decimal) -> str:
 
 
 def clean_cell(value: str) -> str:
-    """清理腾讯云账单字段中的制表符、引号与首尾空白。"""
+    """清理单元格中的制表符、引号与首尾空白。"""
     if value is None:
         return ""
     return str(value).strip().strip('"').strip("\t").strip()
@@ -142,7 +142,7 @@ def read_xls_rows(path: Path) -> tuple[list[str], list[dict[str, str]]]:
     return headers, rows
 
 
-def read_bill_rows(path: Path) -> tuple[list[str], list[dict[str, str]]]:
+def read_table_rows(path: Path) -> tuple[list[str], list[dict[str, str]]]:
     ext = path.suffix.lower()
     if ext == ".csv":
         return read_csv_rows(path)
@@ -212,7 +212,7 @@ def compute_sum(
     breakdown: list[dict] = []
 
     for path in files:
-        headers, rows = read_bill_rows(path)
+        headers, rows = read_table_rows(path)
         resolved = [
             (resolve_column(headers, col), values)
             for col, values in filters
@@ -286,7 +286,7 @@ def get_headers(files: list[Path]) -> list[str]:
     headers: list[str] = []
     seen: set[str] = set()
     for path in files:
-        h, _ = read_bill_rows(path)
+        h, _ = read_table_rows(path)
         for name in h:
             if name not in seen:
                 seen.add(name)
@@ -298,7 +298,7 @@ def get_column_values(files: list[Path], column: str, limit: int = 300) -> list[
     values: list[str] = []
     seen: set[str] = set()
     for path in files:
-        headers, rows = read_bill_rows(path)
+        headers, rows = read_table_rows(path)
         col = resolve_column(headers, column)
         for row in rows:
             val = row.get(col, "")
@@ -312,7 +312,7 @@ def get_column_values(files: list[Path], column: str, limit: int = 300) -> list[
 
 def list_headers(files: list[Path]) -> None:
     for path in files:
-        headers, _ = read_bill_rows(path)
+        headers, _ = read_table_rows(path)
         print(f"\n{path.name}:")
         for i, h in enumerate(headers, 1):
             print(f"  {i:2}. {h}")
@@ -320,24 +320,24 @@ def list_headers(files: list[Path]) -> None:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="按表头筛选账单 CSV/Excel 并对指定列求和",
+        description="按表头多条件筛选 CSV/Excel 表格并对指定列求和",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 示例:
   # 查看表头
   python sum_bill.py -i "*.csv" --list-headers
 
-  # 产品名称=人脸识别 时，对「现金支付(元)」求和
-  python sum_bill.py -i "*.csv" -f 产品名称 -v 人脸识别 -s "现金支付(元)"
+  # 部门=销售部 时，对「金额」列求和
+  python sum_bill.py -i "*.csv" -f 部门 -v 销售部 -s 金额
 
   # 多个筛选值（逗号分隔）
-  python sum_bill.py -i "*.csv" -f 产品名称 -v "人脸识别,云直播CSS" -s "优惠后总价(元)"
+  python sum_bill.py -i "*.csv" -f 地区 -v "华东,华南" -s 金额
 
   # 多个 -v 参数
-  python sum_bill.py -i "202507*.csv" -f 产品名称 -v 人脸识别 -v 云直播CSS -s "现金支付(元)" --breakdown
+  python sum_bill.py -i "data*.xlsx" -f 类别 -v 办公用品 -v 耗材 -s 金额 --breakdown
 
   # 多列同时筛选（且关系）
-  python sum_bill.py -i "*.csv" -F 产品名称=实时音视频 -F 子产品名称=录制 -F 组件名称=录制-标清 -s "现金支付(元)"
+  python sum_bill.py -i "*.xlsx" -F 地区=华东 -F 类别=办公用品 -F 状态=已完成 -s 金额
         """,
     )
     parser.add_argument(
@@ -429,7 +429,7 @@ def main() -> int:
         return 1
 
     if not files:
-        print("错误: 未找到任何支持的账单文件（csv/xlsx/xls）", file=sys.stderr)
+        print("错误: 未找到任何支持的表格文件（csv/xlsx/xls）", file=sys.stderr)
         return 1
 
     if args.list_headers:

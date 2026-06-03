@@ -1,4 +1,4 @@
-name: bill-sum
+name: excel-sum
 channels:
   - conda-forge
   - defaults
