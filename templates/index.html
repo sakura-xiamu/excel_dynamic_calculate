@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>账单筛选求和</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #fff;
+      --border: #e2e8f0;
+      --text: #1e293b;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --success: #059669;
+      --danger: #dc2626;
+      --radius: 10px;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+    .wrap { max-width: 960px; margin: 0 auto; padding: 24px 16px 48px; }
+    header { margin-bottom: 24px; }
+    header h1 { font-size: 1.5rem; font-weight: 700; }
+    header p { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    .card h2 {
+      font-size: 0.95rem;
+      font-weight: 600;
+      margin-bottom: 14px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .file-picker input[type="file"] { display: none; }
+    .file-list-wrap {
+      margin-top: 12px;
+      max-height: 280px;
+      overflow: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #f8fafc;
+    }
+    .file-table {
+      width: 100%;
+      min-width: 720px;
+      border-collapse: collapse;
+      font-size: 0.875rem;
+      table-layout: fixed;
+    }
+    .file-table th,
+    .file-table td {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: middle;
+    }
+    .file-table thead th {
+      background: #f1f5f9;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.8rem;
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+    .file-table tbody tr:hover { background: #eef2ff; }
+    .file-table tbody tr:last-child td { border-bottom: none; }
+    .file-table .col-check {
+      width: 52px;
+      text-align: center;
+    }
+    .file-table .col-name {
+      width: auto;
+      min-width: 560px;
+    }
+    .file-table .file-name {
+      display: block;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+      line-height: 1.45;
+      color: var(--text);
+    }
+    .file-table input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      min-width: 16px;
+      padding: 0;
+      cursor: pointer;
+      accent-color: var(--primary);
+    }
+    .file-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .file-meta { color: var(--muted); font-size: 0.85rem; }
+    .uploading { color: var(--primary); font-size: 0.85rem; }
+    .btn {
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 0.875rem;
+      cursor: pointer;
+      font-family: inherit;
+      transition: background 0.15s;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-ghost {
+      background: #f1f5f9;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-ghost:hover { background: #e2e8f0; }
+    .btn-danger { background: #fee2e2; color: var(--danger); border: 1px solid #fecaca; }
+    .btn-danger:hover { background: #fecaca; }
+    .filter-row {
+      display: grid;
+      grid-template-columns: auto 1fr 1fr auto;
+      gap: 10px;
+      align-items: end;
+      margin-bottom: 10px;
+    }
+    .filter-row.disabled {
+      opacity: 0.55;
+    }
+    .filter-enable {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding-bottom: 2px;
+    }
+    .filter-enable label {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      margin-bottom: 0;
+      white-space: nowrap;
+    }
+    .filter-enable input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      cursor: pointer;
+      accent-color: var(--primary);
+    }
+    label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; }
+    select, input {
+      width: 100%;
+      padding: 9px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-family: inherit;
+    }
+    select:focus, input:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+    }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .result-total {
+      font-size: 2rem;
+      font-weight: 700;
+      color: var(--success);
+      margin: 8px 0 4px;
+    }
+    .meta { color: var(--muted); font-size: 0.9rem; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 14px;
+      font-size: 0.875rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    th { color: var(--muted); font-weight: 600; background: #f8fafc; }
+    tr:last-child td { border-bottom: none; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .alert {
+      padding: 12px 14px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      margin-top: 12px;
+    }
+    .alert-error { background: #fef2f2; color: var(--danger); border: 1px solid #fecaca; }
+    .hidden { display: none; }
+    .loading { opacity: 0.6; pointer-events: none; }
+    .copyable {
+      cursor: pointer;
+      border-radius: 8px;
+      transition: background 0.15s;
+      position: relative;
+    }
+    .copyable:hover { background: #f0fdf4; }
+    .copyable::after {
+      content: "点击复制";
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-weight: 400;
+      margin-left: 10px;
+    }
+    .result-total.copyable::after { content: "点击复制金额"; }
+    #resultCard.copyable-block { cursor: default; }
+    #resultCard .copy-hint {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+    tr.copyable:hover td { background: #f0fdf4; }
+    tr.copyable { cursor: pointer; }
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: #1e293b;
+      color: #fff;
+      padding: 10px 20px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      opacity: 0;
+      transition: transform 0.25s, opacity 0.25s;
+      z-index: 1000;
+      pointer-events: none;
+    }
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+    @media (max-width: 640px) {
+      .filter-row {
+        grid-template-columns: auto 1fr;
+        grid-template-areas:
+          "enable col"
+          "enable val"
+          "del del";
+      }
+      .filter-enable { grid-area: enable; align-self: center; }
+      .filter-fields-col { grid-area: col; }
+      .filter-fields-val { grid-area: val; }
+      .filter-row .remove-filter { grid-area: del; width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>账单筛选求和</h1>
+      <p>按表头多条件筛选 CSV / Excel 账单，对指定列求和（金额保留 5 位小数）</p>
+    </header>
+
+    <section class="card">
+      <h2>1. 选择账单文件（CSV / Excel）</h2>
+      <div class="file-actions file-picker">
+        <input type="file" id="fileInput" accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" multiple>
+        <button type="button" class="btn btn-primary" id="pickFiles">选择文件</button>
+        <button type="button" class="btn btn-ghost" id="appendFiles">追加文件</button>
+        <button type="button" class="btn btn-ghost" id="selectAll">全选</button>
+        <button type="button" class="btn btn-ghost" id="selectNone">全不选</button>
+        <button type="button" class="btn btn-ghost" id="clearFiles">清空文件</button>
+        <span class="file-meta" id="fileMeta">未选择文件</span>
+      </div>
+      <p class="uploading hidden" id="uploadStatus">正在上传…</p>
+      <div class="file-list-wrap hidden" id="fileList"></div>
+    </section>
+
+    <section class="card">
+      <h2>2. 筛选条件（仅启用的条件参与统计，多行之间为「且」）</h2>
+      <div id="filterRows"></div>
+      <div class="toolbar">
+        <button type="button" class="btn btn-ghost" id="addFilter">+ 添加条件</button>
+        <button type="button" class="btn btn-ghost" id="clearFilters">清空所有条件</button>
+        <button type="button" class="btn btn-ghost" id="loadPreset">加载示例（实时音视频 / 录制 / 录制-标清）</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>3. 求和列</h2>
+      <label for="sumColumn">选择要求和的数值列</label>
+      <select id="sumColumn" style="margin-top:6px">
+        <option value="">请先选择文件并加载表头</option>
+      </select>
+      <div class="toolbar">
+        <button type="button" class="btn btn-primary" id="calcBtn">开始统计</button>
+      </div>
+    </section>
+
+    <section class="card hidden copyable-block" id="resultCard">
+      <h2>统计结果</h2>
+      <p class="copy-hint">点击合计数字复制金额；点击说明文字或表格行复制对应内容；点击下方按钮复制完整报告</p>
+      <div class="result-total copyable" id="resultTotal" title="点击复制金额">0.00000</div>
+      <div class="meta copyable" id="resultMeta" title="点击复制摘要"></div>
+      <button type="button" class="btn btn-ghost" id="copyAllBtn" style="margin:10px 0">复制完整报告</button>
+      <table id="breakdownTable">
+        <thead>
+          <tr>
+            <th>文件</th>
+            <th class="num">匹配行数</th>
+            <th class="num">小计</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <div class="alert alert-error hidden" id="errorBox"></div>
+    <div class="toast" id="copyToast">已复制</div>
+  </div>
+
+  <template id="filterRowTpl">
+    <div class="filter-row">
+      <div class="filter-enable">
+        <label>
+          <span>启用</span>
+          <input type="checkbox" class="filter-enabled" checked>
+        </label>
+      </div>
+      <div class="filter-fields-col">
+        <label>表头列</label>
+        <input class="filter-col" list="headerList" placeholder="输入表头列名">
+      </div>
+      <div class="filter-fields-val">
+        <label>等于</label>
+        <input class="filter-val" list="valueList" placeholder="输入筛选值">
+      </div>
+      <button type="button" class="btn btn-danger remove-filter" title="删除">删除</button>
+    </div>
+  </template>
+
+  <datalist id="headerList"></datalist>
+  <datalist id="valueList"></datalist>
+
+  <script>
+    let headers = [];
+    let uploadedFiles = [];
+    let lastResult = null;
+    let pickMode = 'replace';
+
+    const fileInput = document.getElementById('fileInput');
+    const fileListEl = document.getElementById('fileList');
+    const fileMeta = document.getElementById('fileMeta');
+    const uploadStatus = document.getElementById('uploadStatus');
+    const copyToast = document.getElementById('copyToast');
+    const filterRowsEl = document.getElementById('filterRows');
+    const sumColumnEl = document.getElementById('sumColumn');
+    const resultCard = document.getElementById('resultCard');
+    const errorBox = document.getElementById('errorBox');
+    const tpl = document.getElementById('filterRowTpl');
+
+    function showError(msg) {
+      errorBox.textContent = msg;
+      errorBox.classList.remove('hidden');
+    }
+    function hideError() {
+      errorBox.classList.add('hidden');
+    }
+
+    async function copyText(text) {
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      copyToast.textContent = '已复制';
+      copyToast.classList.add('show');
+      setTimeout(() => copyToast.classList.remove('show'), 1600);
+    }
+
+    function buildFullReport(data) {
+      const lines = [];
+      (data.filters || []).forEach(f => {
+        lines.push(`筛选: ${f.column} = ${f.values.join(' / ')}`);
+      });
+      lines.push(`求和列: ${data.sum_column}`);
+      lines.push(`文件数: ${data.file_count}`);
+      lines.push(`匹配行数: ${data.matched_rows}`);
+      lines.push(`合计: ${data.total}`);
+      lines.push('');
+      lines.push('各文件小计:');
+      (data.breakdown || []).filter(r => r.matched_rows > 0).forEach(r => {
+        lines.push(`${r.file}\t${r.matched_rows} 行\t${r.subtotal}`);
+      });
+      return lines.join('\n');
+    }
+
+    function selectedFileIds() {
+      return [...fileListEl.querySelectorAll('input[type=checkbox]:checked')]
+        .map(cb => cb.value);
+    }
+
+    function fileQuery() {
+      return selectedFileIds().map(id => 'file=' + encodeURIComponent(id)).join('&');
+    }
+
+    function renderFileList() {
+      if (!uploadedFiles.length) {
+        fileListEl.innerHTML = '';
+        fileListEl.classList.add('hidden');
+        fileMeta.textContent = '未选择文件';
+        headers = [];
+        sumColumnEl.innerHTML = '<option value="">请先选择账单文件</option>';
+        refreshHeaderDatalist();
+        return;
+      }
+      fileListEl.classList.remove('hidden');
+      fileMeta.textContent = `已上传 ${uploadedFiles.length} 个文件`;
+      const escapeHtml = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+      fileListEl.innerHTML = `
+        <table class="file-table">
+          <thead>
+            <tr>
+              <th class="col-check">选用</th>
+              <th class="col-name">文件名</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${uploadedFiles.map(f => `
+              <tr>
+                <td class="col-check">
+                  <input type="checkbox" value="${f.id}" checked>
+                </td>
+                <td class="col-name">
+                  <span class="file-name" title="${escapeHtml(f.name)}">${escapeHtml(f.name)}</span>
+                </td>
+              </tr>`).join('')}
+          </tbody>
+        </table>`;
+    }
+
+    async function uploadFiles(fileList, append = false) {
+      if (!fileList.length) return;
+      hideError();
+      uploadStatus.classList.remove('hidden');
+      uploadStatus.textContent = '正在上传…';
+      const fd = new FormData();
+      for (const f of fileList) fd.append('files', f);
+      try {
+        const url = append ? '/api/upload?append=1' : '/api/upload';
+        const res = await fetch(url, { method: 'POST', body: fd });
+        const data = await res.json();
+        if (data.error) { showError(data.error); return; }
+        uploadedFiles = data.files || [];
+        renderFileList();
+        await refreshHeaders();
+      } catch (e) {
+        showError('上传失败: ' + e.message);
+      } finally {
+        uploadStatus.classList.add('hidden');
+        fileInput.value = '';
+      }
+    }
+
+    async function refreshHeaders() {
+      const ids = selectedFileIds();
+      if (!ids.length) {
+        headers = [];
+        sumColumnEl.innerHTML = '<option value="">请先选择账单文件</option>';
+        refreshHeaderDatalist();
+        return;
+      }
+      const res = await fetch('/api/headers?' + fileQuery());
+      const data = await res.json();
+      if (data.error) { showError(data.error); return; }
+      headers = data.headers || [];
+      sumColumnEl.innerHTML = '<option value="">请选择…</option>' +
+        headers.map(h => `<option value="${h}">${h}</option>`).join('');
+      const prefer = ['现金支付(元)', '优惠后总价(元)', '原价(元)'];
+      for (const p of prefer) {
+        if (headers.includes(p)) { sumColumnEl.value = p; break; }
+      }
+      refreshHeaderDatalist();
+    }
+
+    function refreshHeaderDatalist() {
+      document.getElementById('headerList').innerHTML =
+        headers.map(h => `<option value="${h}">`).join('');
+    }
+
+    function setFilterRowEnabled(row, enabled) {
+      row.classList.toggle('disabled', !enabled);
+      row.querySelector('.filter-col').disabled = !enabled;
+      row.querySelector('.filter-val').disabled = !enabled;
+    }
+
+    function addFilterRow(col = '', val = '', enabled = true) {
+      const node = tpl.content.cloneNode(true);
+      const row = node.querySelector('.filter-row');
+      const enableCb = row.querySelector('.filter-enabled');
+      const colInp = row.querySelector('.filter-col');
+      const valInp = row.querySelector('.filter-val');
+      enableCb.checked = enabled;
+      if (col) colInp.value = col;
+      valInp.value = val;
+      setFilterRowEnabled(row, enabled);
+      enableCb.addEventListener('change', () => setFilterRowEnabled(row, enableCb.checked));
+      colInp.addEventListener('change', () => loadValuesForRow(row));
+      colInp.addEventListener('blur', () => loadValuesForRow(row));
+      row.querySelector('.remove-filter').addEventListener('click', () => {
+        row.remove();
+        if (!filterRowsEl.children.length) addFilterRow();
+      });
+      filterRowsEl.appendChild(row);
+      if (col) loadValuesForRow(row);
+    }
+
+    function collectFilters() {
+      return [...filterRowsEl.querySelectorAll('.filter-row')]
+        .filter(row => row.querySelector('.filter-enabled').checked)
+        .map(row => ({
+          column: row.querySelector('.filter-col').value,
+          value: row.querySelector('.filter-val').value.trim(),
+        }))
+        .filter(f => f.column && f.value);
+    }
+
+    async function loadValuesForRow(row) {
+      const col = row.querySelector('.filter-col').value;
+      if (!col) return;
+      const res = await fetch('/api/values?column=' + encodeURIComponent(col) + '&' + fileQuery());
+      const data = await res.json();
+      const dl = document.getElementById('valueList');
+      dl.innerHTML = (data.values || []).map(v => `<option value="${v}">`).join('');
+    }
+
+    document.getElementById('pickFiles').onclick = () => {
+      pickMode = 'replace';
+      fileInput.click();
+    };
+    document.getElementById('appendFiles').onclick = () => {
+      pickMode = 'append';
+      fileInput.click();
+    };
+    fileInput.addEventListener('change', () => {
+      uploadFiles([...fileInput.files], pickMode === 'append');
+    });
+    document.getElementById('selectAll').onclick = () => {
+      fileListEl.querySelectorAll('input[type=checkbox]').forEach(cb => cb.checked = true);
+      refreshHeaders();
+    };
+    document.getElementById('selectNone').onclick = () => {
+      fileListEl.querySelectorAll('input[type=checkbox]').forEach(cb => cb.checked = false);
+      refreshHeaders();
+    };
+    document.getElementById('clearFiles').onclick = async () => {
+      await fetch('/api/upload', { method: 'DELETE' });
+      uploadedFiles = [];
+      renderFileList();
+      resultCard.classList.add('hidden');
+      hideError();
+    };
+    fileListEl.addEventListener('change', e => {
+      if (e.target.matches('input[type="checkbox"]')) refreshHeaders();
+    });
+
+    function clearAllFilters() {
+      filterRowsEl.innerHTML = '';
+      addFilterRow('', '', true);
+      hideError();
+    }
+
+    document.getElementById('addFilter').onclick = () => addFilterRow();
+    document.getElementById('clearFilters').onclick = clearAllFilters;
+    document.getElementById('loadPreset').onclick = () => {
+      filterRowsEl.innerHTML = '';
+      addFilterRow('产品名称', '实时音视频');
+      addFilterRow('子产品名称', '录制');
+      addFilterRow('组件名称', '录制-标清');
+      if (headers.includes('现金支付(元)')) sumColumnEl.value = '现金支付(元)';
+    };
+
+    document.getElementById('calcBtn').onclick = async () => {
+      hideError();
+      resultCard.classList.add('hidden');
+      const sumCol = sumColumnEl.value;
+      const filters = collectFilters();
+      const hasEnabled = [...filterRowsEl.querySelectorAll('.filter-row')]
+        .some(row => row.querySelector('.filter-enabled').checked);
+
+      if (!uploadedFiles.length) { showError('请先选择并上传账单文件'); return; }
+      if (!selectedFileIds().length) { showError('请至少勾选一个已上传的文件'); return; }
+      if (!hasEnabled) { showError('请至少启用一条筛选条件'); return; }
+      if (!filters.length) { showError('启用的筛选条件请填写完整的列名和值'); return; }
+      if (!sumCol) { showError('请选择求和列'); return; }
+
+      const btn = document.getElementById('calcBtn');
+      btn.disabled = true;
+      document.body.classList.add('loading');
+      try {
+        const res = await fetch('/api/sum', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            files: selectedFileIds(),
+            filters,
+            sum_column: sumCol,
+          }),
+        });
+        const data = await res.json();
+        if (data.error) { showError(data.error); return; }
+
+        lastResult = data;
+        document.getElementById('resultTotal').textContent = data.total;
+        const filterText = (data.filters || [])
+          .map(f => `${f.column} = ${f.values.join(' / ')}`)
+          .join('；');
+        document.getElementById('resultMeta').textContent =
+          `${filterText} | 求和列：${data.sum_column} | ${data.file_count} 个文件 | 共 ${data.matched_rows} 行`;
+
+        const tbody = document.querySelector('#breakdownTable tbody');
+        tbody.innerHTML = (data.breakdown || [])
+          .filter(r => r.matched_rows > 0)
+          .map(r => `
+            <tr class="copyable" data-copy="${r.file}\t${r.matched_rows} 行\t${r.subtotal}" title="点击复制该行">
+              <td>${r.file}</td>
+              <td class="num">${r.matched_rows}</td>
+              <td class="num">${r.subtotal}</td>
+            </tr>`).join('');
+        resultCard.classList.remove('hidden');
+      } catch (e) {
+        showError('请求失败: ' + e.message);
+      } finally {
+        btn.disabled = false;
+        document.body.classList.remove('loading');
+      }
+    };
+
+    document.getElementById('resultTotal').addEventListener('click', e => {
+      e.stopPropagation();
+      if (lastResult) copyText(lastResult.total);
+    });
+    document.getElementById('resultMeta').addEventListener('click', () => {
+      if (lastResult) {
+        const t = document.getElementById('resultMeta').textContent;
+        copyText(`${t}\n合计: ${lastResult.total}`);
+      }
+    });
+    document.getElementById('copyAllBtn').addEventListener('click', () => {
+      if (lastResult) copyText(buildFullReport(lastResult));
+    });
+    document.querySelector('#breakdownTable tbody').addEventListener('click', e => {
+      const tr = e.target.closest('tr.copyable');
+      if (tr && tr.dataset.copy) copyText(tr.dataset.copy);
+    });
+
+    async function restoreFiles() {
+      try {
+        const res = await fetch('/api/files');
+        const data = await res.json();
+        uploadedFiles = data.files || [];
+        renderFileList();
+        if (uploadedFiles.length) await refreshHeaders();
+      } catch { /* ignore */ }
+    }
+
+    addFilterRow();
+    restoreFiles();
+  </script>
+</body>
+</html>

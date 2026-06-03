@@ -1,0 +1,11 @@
+name: bill-sum
+channels:
+  - conda-forge
+  - defaults
+dependencies:
+  - python=3.11
+  - pip
+  - pip:
+      - flask>=3.0.0
+      - openpyxl>=3.1.0
+      - xlrd>=2.0.1
